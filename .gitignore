@@ -1,0 +1,31 @@
+# IAR build outputs
+iar/Debug*/
+iar/project_config/Debug*/
+
+# IAR user/session cache
+*.dep
+*.pbi
+*.pbd
+*.pbw
+*.browse
+*.browse_log
+*.wsdt
+
+# Build artifacts
+*.o
+*.obj
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+*.out
+*.srec
+
+# Local editor and OS files
+.vscode/
+.idea/
+*.swp
+*.tmp
+Thumbs.db
+Desktop.ini
