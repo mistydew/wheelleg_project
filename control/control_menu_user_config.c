@@ -13,7 +13,7 @@ void control_menu_user_config_apply(void)
 
     control_menu_set_feature(CONTROL_MENU_FEATURE_MOTOR_OUTPUT, 1u);
     control_menu_set_feature(CONTROL_MENU_FEATURE_SPEED_LOOP, 1u);
-    control_menu_set_feature(CONTROL_MENU_FEATURE_TURN_LOOP, 0u);
+    control_menu_set_feature(CONTROL_MENU_FEATURE_TURN_LOOP, 1u);
     control_menu_set_feature(CONTROL_MENU_FEATURE_SPEED_KALMAN, 1u);
     control_menu_set_feature(CONTROL_MENU_FEATURE_GYRO_FILTER, 1u);
     control_menu_set_feature(CONTROL_MENU_FEATURE_PICK_UP_DETECT, 1u);
@@ -37,6 +37,8 @@ void control_menu_user_config_apply(void)
     control_menu_set_pid_limit(CONTROL_MENU_PID_GYRO, 8000.0f, 8000.0f, 0.0f);
     control_menu_set_pid_gain(CONTROL_MENU_PID_TURN, 160.0f, 0.0f, 120.0f);
     control_menu_set_pid_limit(CONTROL_MENU_PID_TURN, 7000.0f, 8000.0f, 0.0f);
+    control_menu_set_pid_gain(CONTROL_MENU_PID_BRIDGE_YAW, 300.0f, 0.0f, 10.0f);
+    control_menu_set_pid_limit(CONTROL_MENU_PID_BRIDGE_YAW, 6000.0f, 14.0f, 0.0f);
 
     menu = control_menu_get();
     menu->pid[CONTROL_MENU_PID_BALANCE].scale_kp = 1.0f;
@@ -54,4 +56,7 @@ void control_menu_user_config_apply(void)
     menu->pid[CONTROL_MENU_PID_TURN].scale_kp = 0.1f;
     menu->pid[CONTROL_MENU_PID_TURN].scale_ki = 1.0f;
     menu->pid[CONTROL_MENU_PID_TURN].scale_kd = 0.1f;
+    menu->pid[CONTROL_MENU_PID_BRIDGE_YAW].scale_kp = 0.1f;
+    menu->pid[CONTROL_MENU_PID_BRIDGE_YAW].scale_ki = 0.1f;
+    menu->pid[CONTROL_MENU_PID_BRIDGE_YAW].scale_kd = -0.1f;
 }

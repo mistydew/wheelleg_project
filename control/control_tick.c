@@ -31,6 +31,7 @@ static void control_tick_update_leg(const IMU_Data_t *imu)
 #if LEG_ENABLE_TARGET_UPDATE
     LegControlState_t leg_state;
     const Control_Core_State_t *control = control_core_get_state();
+    const Control_Balance_Mode_t *mode = control_core_get_balance_mode();
     const Control_Menu_t *menu = control_menu_get_const();
     uint8 leg_balance_enable = menu->features.leg_balance_enable ? 1u : 0u;
 
@@ -52,19 +53,19 @@ static void control_tick_update_leg(const IMU_Data_t *imu)
     }
     control_leg_divider = 0;
 
-    leg_state.bridge = 0;
-    leg_state.ramp = 0;
-    leg_state.hengduanroad = 0;
-    leg_state.n1 = 0;
-    leg_state.jump_flag = 0;
+    leg_state.bridge = mode->bridge;
+    leg_state.ramp = mode->ramp;
+    leg_state.hengduanroad = mode->hengduanroad;
+    leg_state.n1 = mode->n1;
+    leg_state.jump_flag = mode->jump_flag;
     leg_state.balance_enable = leg_balance_enable;
     leg_state.speedControlOutput = leg_balance_enable ? control->speed_out : 0.0f;
     leg_state.rollCompensateOutput = 0.0f;
     leg_state.rollAngle = imu->angle.roll_a;
     leg_state.rollGyroX = imu->data.gx_a;
-    leg_state.bridgeBaseY = LEG_BRIDGE_BASE_Y;
-    leg_state.rampY = LEG_RAMP_Y;
-    leg_state.jumpRaiseEndTicks = LEG_JUMP_RAISE_END_TICKS;
+    leg_state.bridgeBaseY = mode->bridge_base_y;
+    leg_state.rampY = mode->ramp_y;
+    leg_state.jumpRaiseEndTicks = mode->jump_raise_end_ticks;
 
     Leg_UpdateTarget(&leg_state);
     (void)Leg_ApplyIK();

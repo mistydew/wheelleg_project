@@ -24,7 +24,7 @@ const features = [
     enumName: "CONTROL_MENU_FEATURE_TURN_LOOP",
     label: "转向环",
     codeField: "turn_loop_enable",
-    defaultValue: false,
+    defaultValue: true,
     help: "控制左右轮差速转向闭环是否参与输出。关闭后转向 PID 复位，输出保持 0。",
     extra: ["默认跟随 CONTROL_ENABLE_TURN_LOOP。"]
   },
@@ -215,6 +215,23 @@ const pidGroups = [
       scale_kd: 0.1,
       output_limit: 7000.0,
       integral_limit: 8000.0,
+      integral_reset_error_abs: 0.0
+    }
+  },
+  {
+    key: "bridge_yaw",
+    enumName: "CONTROL_MENU_PID_BRIDGE_YAW",
+    label: "Bridge Yaw",
+    help: "Bridge/hengduanroad yaw PID. It is used instead of the normal turn gyro loop when hengduanroad mode is active.",
+    defaults: {
+      kp: 300.0,
+      ki: 0.0,
+      kd: 10.0,
+      scale_kp: 0.1,
+      scale_ki: 0.1,
+      scale_kd: -0.1,
+      output_limit: 6000.0,
+      integral_limit: 14.0,
       integral_reset_error_abs: 0.0
     }
   }

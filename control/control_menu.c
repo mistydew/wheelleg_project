@@ -190,6 +190,17 @@ void control_menu_reset_defaults(void)
     control_menu.pid[CONTROL_MENU_PID_TURN].integral_limit = 8000.0f;
     control_menu.pid[CONTROL_MENU_PID_TURN].integral_reset_error_abs = 0.0f;
 
+    /* 妗ラ潰/妯柇璺?yaw PID 榛樿鍊硷細瀵瑰簲 reference/PID.c Bridge_yaw_Controler銆?*/
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].kp = 300.0f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].ki = 0.0f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].kd = 10.0f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].scale_kp = 0.1f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].scale_ki = 0.1f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].scale_kd = -0.1f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].output_limit = 6000.0f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].integral_limit = 14.0f;
+    control_menu.pid[CONTROL_MENU_PID_BRIDGE_YAW].integral_reset_error_abs = 0.0f;
+
     control_menu.servo_limit.left_front_min_deg = LEG_SERVO_LEFT_FRONT_MIN_DEG;
     control_menu.servo_limit.left_front_max_deg = LEG_SERVO_LEFT_FRONT_MAX_DEG;
     control_menu.servo_limit.left_rear_min_deg = LEG_SERVO_LEFT_REAR_MIN_DEG;

@@ -25,7 +25,10 @@ static Control_PID_t control_pid_angle;
 static Control_PID_t control_pid_gyro;
 static Control_PID_t control_pid_speed;
 static Control_PID_t control_pid_turn;
+static Control_PID_t control_pid_bridge_yaw;
 static KalmanSpeed_t control_speed_kalman;
+static Control_Balance_Mode_t control_balance_mode;
+static uint8 control_angle_loop_divider = 0;
 static uint8 control_speed_loop_divider = 0;
 static uint8 control_last_cal_done = 0;
 static uint16 control_recent_stats_tick_count = 0;
@@ -73,6 +76,15 @@ static const Control_PID_Config_t control_turn_pid_config =
     7000.0f
 };
 
+static const Control_PID_Config_t control_bridge_yaw_pid_config =
+{
+    0, 1, 0,
+    600.0f, 0.0f, 14.0f,
+    300.0f, 0.0f, 10.0f,
+    0.1f, 0.1f, -0.1f,
+    6000.0f
+};
+
 static void control_core_reset_filter_state(void)
 {
 #if CONTROL_ENABLE_GYRO_FILTER
@@ -84,6 +96,105 @@ static void control_core_reset_filter_state(void)
                          CONTROL_GYRO_FILTER_CUTOFF_HZ,
                          &control_gyro_filter_param);
 #endif
+}
+
+static float control_core_finite_or_default(float value, float default_value)
+{
+    if(isfinite(value))
+    {
+        return value;
+    }
+
+    return default_value;
+}
+
+static float control_core_positive_or_default(float value, float default_value)
+{
+    if(isfinite(value) && (value > 0.0f))
+    {
+        return value;
+    }
+
+    return default_value;
+}
+
+static void control_core_reset_balance_mode_defaults(void)
+{
+    control_balance_mode.bridge = 0;
+    control_balance_mode.ramp = 0;
+    control_balance_mode.hengduanroad = 0;
+    control_balance_mode.n1 = 0;
+    control_balance_mode.jump_flag = 0;
+    control_balance_mode.target_speed = CONTROL_TARGET_SPEED_DEFAULT;
+    control_balance_mode.target_turn = 0.0f;
+    control_balance_mode.curvature = 0.0f;
+    control_balance_mode.road_yaw_target = 0.0f;
+    control_balance_mode.bridge_yaw_target = 0.0f;
+    control_balance_mode.bridge_base_y = LEG_BRIDGE_BASE_Y;
+    control_balance_mode.ramp_y = LEG_RAMP_Y;
+    control_balance_mode.bridge_speed[0] = CONTROL_BRIDGE_SPEED_STAGE1;
+    control_balance_mode.bridge_speed[1] = CONTROL_BRIDGE_SPEED_STAGE2;
+    control_balance_mode.bridge_speed[2] = CONTROL_BRIDGE_SPEED_STAGE3;
+    control_balance_mode.bridge_speed[3] = CONTROL_BRIDGE_SPEED_STAGE4;
+    control_balance_mode.jump_raise_end_ticks = LEG_JUMP_RAISE_END_TICKS;
+}
+
+static float control_core_select_target_speed(void)
+{
+    uint8 bridge = control_balance_mode.bridge;
+
+    if((bridge >= 1u) && (bridge <= 4u))
+    {
+        return control_balance_mode.bridge_speed[bridge - 1u];
+    }
+
+    return control_balance_mode.target_speed;
+}
+
+static float control_core_select_speed_output_limit(const Control_Menu_PID_t *speed_pid)
+{
+    float default_limit = (0 != speed_pid) ? speed_pid->output_limit :
+                          CONTROL_SPEED_OUTPUT_LIMIT_NORMAL;
+
+    if(control_balance_mode.ramp)
+    {
+        return CONTROL_SPEED_OUTPUT_LIMIT_RAMP;
+    }
+
+    if(control_balance_mode.bridge > 2u)
+    {
+        return CONTROL_SPEED_OUTPUT_LIMIT_BRIDGE;
+    }
+
+    return control_core_positive_or_default(default_limit,
+                                            CONTROL_SPEED_OUTPUT_LIMIT_NORMAL);
+}
+
+static float control_core_select_speed_integral_limit(const Control_Menu_PID_t *speed_pid)
+{
+    float default_limit = (0 != speed_pid) ? speed_pid->integral_limit :
+                          SPEED_INTEGRAL_LIMIT;
+
+    if(2u == control_balance_mode.bridge)
+    {
+        return CONTROL_SPEED_INTEGRAL_LIMIT_BRIDGE2;
+    }
+
+    return control_core_positive_or_default(default_limit, SPEED_INTEGRAL_LIMIT);
+}
+
+static float control_core_calc_target_turn(void)
+{
+    float speed_for_turn = control_core_state.speed_average_raw;
+    float curvature_turn = 0.0f;
+
+    if(isfinite(control_balance_mode.curvature) && isfinite(speed_for_turn))
+    {
+        curvature_turn = control_balance_mode.curvature * speed_for_turn;
+    }
+
+    return control_balance_mode.target_turn + control_core_target_turn_command +
+           curvature_turn;
 }
 
 static void control_core_reset_pick_up_state(void)
@@ -132,6 +243,8 @@ static void control_core_zero_outputs(void)
     control_core_state.balance_out = 0.0f;
     control_core_state.speed_out = 0.0f;
     control_core_state.turn_out = 0.0f;
+    control_core_state.yaw_error = 0.0f;
+    control_core_state.yaw_out = 0.0f;
     control_core_state.balance_sum = 0.0f;
     control_core_state.balance_cmd_component = 0.0f;
     control_core_state.speed_cmd_component = 0.0f;
@@ -154,10 +267,12 @@ static void control_core_reset_pid_state(void)
     control_pid_reset(&control_pid_gyro);
     control_pid_reset(&control_pid_speed);
     control_pid_reset(&control_pid_turn);
+    control_pid_reset(&control_pid_bridge_yaw);
     control_core_reset_filter_state();
 #if CONTROL_ENABLE_SPEED_KALMAN
     KalmanSpeed_Reset(&control_speed_kalman);
 #endif
+    control_angle_loop_divider = 0;
     control_speed_loop_divider = 0;
 }
 
@@ -432,9 +547,14 @@ void control_core_init(void)
 
     control_menu_init();
     menu = control_menu_get_const();
+    control_core_reset_balance_mode_defaults();
 
     control_core_state.pitch = 0.0f;
     control_core_state.pitch_gyro = 0.0f;
+    control_core_state.roll = 0.0f;
+    control_core_state.roll_gyro = 0.0f;
+    control_core_state.yaw = 0.0f;
+    control_core_state.yaw_gyro = 0.0f;
     control_core_state.left_speed_raw = 0;
     control_core_state.right_speed_raw = 0;
     control_core_state.speed_average_raw = 0.0f;
@@ -446,6 +566,8 @@ void control_core_init(void)
     control_core_state.target_pitch_gyro = 0.0f;
     control_core_state.target_speed = 0.0f;
     control_core_state.target_turn = 0.0f;
+    control_core_state.target_yaw = 0.0f;
+    control_core_state.curvature = 0.0f;
     control_core_target_turn_command = 0.0f;
     control_core_state.soft_limit = 0.0f;
     control_core_state.armed = 0;
@@ -453,6 +575,11 @@ void control_core_init(void)
     control_core_state.soft_start_tick = 0;
     control_core_state.control_ready = 0;
     control_core_state.control_fault = 0;
+    control_core_state.bridge = 0;
+    control_core_state.ramp = 0;
+    control_core_state.hengduanroad = 0;
+    control_core_state.n1 = 0;
+    control_core_state.jump_flag = 0;
     control_core_state.speed_measurement_valid = 0;
     control_core_zero_outputs();
     control_core_reset_pick_up_state();
@@ -461,6 +588,7 @@ void control_core_init(void)
     control_pid_init(&control_pid_gyro, &control_gyro_pid_config);
     control_pid_init(&control_pid_speed, &control_speed_pid_config);
     control_pid_init(&control_pid_turn, &control_turn_pid_config);
+    control_pid_init(&control_pid_bridge_yaw, &control_bridge_yaw_pid_config);
     control_core_apply_pid_menu(&control_pid_angle,
                                 &menu->pid[CONTROL_MENU_PID_ANGLE]);
     control_core_apply_pid_menu(&control_pid_gyro,
@@ -469,6 +597,8 @@ void control_core_init(void)
                                 &menu->pid[CONTROL_MENU_PID_SPEED]);
     control_core_apply_pid_menu(&control_pid_turn,
                                 &menu->pid[CONTROL_MENU_PID_TURN]);
+    control_core_apply_pid_menu(&control_pid_bridge_yaw,
+                                &menu->pid[CONTROL_MENU_PID_BRIDGE_YAW]);
 #if CONTROL_ENABLE_SPEED_KALMAN
     KalmanSpeed_Init(&control_speed_kalman,
                      CONTROL_CORE_DT_SEC,
@@ -476,6 +606,7 @@ void control_core_init(void)
                      SPEED_KALMAN_Q_B,
                      SPEED_KALMAN_R_ENCODER);
 #endif
+    control_angle_loop_divider = 0;
     control_speed_loop_divider = 0;
     control_last_cal_done = 0;
     control_core_reset_filter_state();
@@ -510,9 +641,15 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
                                 &menu->pid[CONTROL_MENU_PID_SPEED]);
     control_core_apply_pid_menu(&control_pid_turn,
                                 &menu->pid[CONTROL_MENU_PID_TURN]);
+    control_core_apply_pid_menu(&control_pid_bridge_yaw,
+                                &menu->pid[CONTROL_MENU_PID_BRIDGE_YAW]);
 
     control_core_state.pitch = imu->angle.pitch_a;
     control_core_state.pitch_gyro = imu_adapter_get_pitch_gyro();
+    control_core_state.roll = imu->angle.roll_a;
+    control_core_state.roll_gyro = imu->data.gx_a;
+    control_core_state.yaw = imu->angle.yaw_a;
+    control_core_state.yaw_gyro = imu->data.gz_a;
     control_core_state.left_speed_raw = left_speed_raw;
     control_core_state.right_speed_raw = right_speed_raw;
     control_core_state.speed_average_raw = ((float)left_speed_raw + (float)right_speed_raw) * 0.5f;
@@ -537,11 +674,20 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
 #else
     control_core_state.speed_kalman_bias = 0.0f;
 #endif
-    control_core_state.target_pitch = CONTROL_TARGET_PITCH;
-    control_core_state.target_pitch_gyro = 0.0f;
-    control_core_state.target_speed = 0.0f;
-    control_core_state.target_turn = 0.0f;
-    control_core_state.target_turn = control_core_target_turn_command;
+    control_core_state.bridge = control_balance_mode.bridge;
+    control_core_state.ramp = control_balance_mode.ramp;
+    control_core_state.hengduanroad = control_balance_mode.hengduanroad;
+    control_core_state.n1 = control_balance_mode.n1;
+    control_core_state.jump_flag = control_balance_mode.jump_flag;
+    control_core_state.curvature = control_balance_mode.curvature;
+    control_core_state.target_pitch =
+        (control_balance_mode.bridge > 1u) ? CONTROL_BRIDGE_TARGET_PITCH :
+                                             CONTROL_TARGET_PITCH;
+    control_core_state.target_speed = control_core_select_target_speed();
+    control_core_state.target_turn = control_core_calc_target_turn();
+    control_core_state.target_yaw =
+        control_balance_mode.bridge ? control_balance_mode.bridge_yaw_target :
+                                      control_balance_mode.road_yaw_target;
 
     if(!imu_cal_done)
     {
@@ -558,6 +704,10 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
         control_last_cal_done = 1;
         control_core_state.pitch = imu->angle.pitch_a;
         control_core_state.pitch_gyro = imu_adapter_get_pitch_gyro();
+        control_core_state.roll = imu->angle.roll_a;
+        control_core_state.roll_gyro = imu->data.gx_a;
+        control_core_state.yaw = imu->angle.yaw_a;
+        control_core_state.yaw_gyro = imu->data.gz_a;
         control_core_state.left_speed_raw = left_speed_raw;
         control_core_state.right_speed_raw = right_speed_raw;
         control_core_state.speed_average_raw = ((float)left_speed_raw + (float)right_speed_raw) * 0.5f;
@@ -583,6 +733,20 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
         control_core_state.speed_average_filt = control_core_state.speed_average_raw;
 #endif
         control_core_state.speed_diff_raw = (float)left_speed_raw - (float)right_speed_raw;
+        control_core_state.bridge = control_balance_mode.bridge;
+        control_core_state.ramp = control_balance_mode.ramp;
+        control_core_state.hengduanroad = control_balance_mode.hengduanroad;
+        control_core_state.n1 = control_balance_mode.n1;
+        control_core_state.jump_flag = control_balance_mode.jump_flag;
+        control_core_state.curvature = control_balance_mode.curvature;
+        control_core_state.target_pitch =
+            (control_balance_mode.bridge > 1u) ? CONTROL_BRIDGE_TARGET_PITCH :
+                                                 CONTROL_TARGET_PITCH;
+        control_core_state.target_speed = control_core_select_target_speed();
+        control_core_state.target_turn = control_core_calc_target_turn();
+        control_core_state.target_yaw =
+            control_balance_mode.bridge ? control_balance_mode.bridge_yaw_target :
+                                          control_balance_mode.road_yaw_target;
     }
 
     if(menu->features.pick_up_detect_enable && control_core_pick_up_check(imu))
@@ -638,6 +802,9 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
 #if CONTROL_ENABLE_SPEED_LOOP
     if(menu->features.speed_loop_enable)
     {
+        float speed_output_limit = control_core_select_speed_output_limit(speed_pid);
+        float speed_integral_limit = control_core_select_speed_integral_limit(speed_pid);
+
         if(!control_core_speed_integral_allowed())
         {
             control_core_reset_speed_integral();
@@ -669,7 +836,7 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
                     control_core_state.speed_error * CONTROL_CORE_SPEED_DT_SEC;
                 control_core_state.speed_integral =
                     control_core_limit_calc(control_core_state.speed_integral,
-                                            speed_pid->integral_limit);
+                                            speed_integral_limit);
             }
             else
             {
@@ -682,7 +849,7 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
                 control_core_limit_calc(control_core_state.speed_p +
                                         control_core_state.speed_i +
                                         control_core_state.speed_d,
-                                        speed_pid->output_limit);
+                                        speed_output_limit);
         }
     }
     else
@@ -710,7 +877,6 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
 #if CONTROL_ENABLE_BALANCE_PID
     control_pid_reset(&control_pid_angle);
     control_pid_reset(&control_pid_gyro);
-    control_core_state.target_pitch = CONTROL_TARGET_PITCH;
     control_core_state.target_pitch_gyro = 0.0f;
     control_core_state.pitch_error = control_core_state.target_pitch - control_core_state.pitch;
     control_core_state.angle_error = control_core_state.pitch_error;
@@ -747,19 +913,26 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
                                                              control_core_state.balance_d,
                                                              balance_pid->output_limit);
 #else
-    angle_target = control_core_state.target_pitch + control_core_state.speed_out;
+    angle_target = control_core_state.target_pitch;
     control_core_state.pitch_error = angle_target - control_core_state.pitch;
     control_core_state.angle_error = control_core_state.pitch_error;
     control_core_state.gyro_error = control_core_state.target_pitch_gyro - control_core_state.pitch_gyro;
-    angle_loop_out = control_pid_update(&control_pid_angle,
-                                        angle_target,
-                                        control_core_state.pitch,
-                                        control_core_state.pitch_gyro,
-                                        1,
-                                        CONTROL_CORE_DT_SEC);
+    control_angle_loop_divider++;
+    if(control_angle_loop_divider >= CONTROL_CORE_ANGLE_LOOP_PERIOD_TICKS)
+    {
+        control_angle_loop_divider = 0;
+        angle_loop_out = control_pid_update(&control_pid_angle,
+                                            angle_target,
+                                            control_core_state.pitch,
+                                            control_core_state.pitch_gyro,
+                                            1,
+                                            CONTROL_CORE_DT_SEC *
+                                            (float)CONTROL_CORE_ANGLE_LOOP_PERIOD_TICKS);
+        control_core_state.target_pitch_gyro = angle_loop_out;
+    }
 
     control_core_state.balance_out = control_pid_update(&control_pid_gyro,
-                                                        angle_loop_out,
+                                                        control_core_state.target_pitch_gyro,
                                                         control_core_state.pitch_gyro,
                                                         0.0f,
                                                         0,
@@ -774,29 +947,59 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
 #if CONTROL_ENABLE_TURN_LOOP
     if(menu->features.turn_loop_enable)
     {
-        control_core_state.turn_out = control_pid_update(&control_pid_turn,
-                                                         control_core_state.target_turn,
-                                                         imu->data.gz_a,
-                                                         0.0f,
-                                                         0,
-                                                         CONTROL_CORE_DT_SEC);
+        if(control_balance_mode.hengduanroad)
+        {
+            control_core_state.yaw_error =
+                control_core_state.target_yaw - control_core_state.yaw;
+            control_core_state.yaw_out =
+                control_pid_update(&control_pid_bridge_yaw,
+                                   control_core_state.target_yaw,
+                                   control_core_state.yaw,
+                                   -imu->data.gz_a,
+                                   1,
+                                   CONTROL_CORE_DT_SEC);
+            control_core_state.turn_out = control_core_state.yaw_out;
+            control_pid_reset(&control_pid_turn);
+        }
+        else
+        {
+            control_core_state.yaw_error = 0.0f;
+            control_core_state.yaw_out = 0.0f;
+            control_core_state.turn_out =
+                control_pid_update(&control_pid_turn,
+                                   control_core_state.target_turn,
+                                   -imu->data.gz_a,
+                                   0.0f,
+                                   0,
+                                   CONTROL_CORE_DT_SEC);
+            control_pid_reset(&control_pid_bridge_yaw);
+        }
     }
     else
     {
         control_core_state.turn_out = 0.0f;
+        control_core_state.yaw_error = 0.0f;
+        control_core_state.yaw_out = 0.0f;
         control_pid_reset(&control_pid_turn);
+        control_pid_reset(&control_pid_bridge_yaw);
     }
 #else
     control_core_state.turn_out = 0.0f;
+    control_core_state.yaw_error = 0.0f;
+    control_core_state.yaw_out = 0.0f;
     control_pid_reset(&control_pid_turn);
+    control_pid_reset(&control_pid_bridge_yaw);
 #endif
 
-    control_core_state.balance_sum = control_core_state.balance_out +
-                                     control_core_state.speed_out;
+    control_core_state.balance_sum = control_core_state.balance_out;
     control_core_state.balance_cmd_component =
         CONTROL_BALANCE_OUTPUT_SIGN * control_core_state.balance_out;
+#if CONTROL_SPEED_OUTPUT_TO_MOTOR
     control_core_state.speed_cmd_component =
         CONTROL_BALANCE_OUTPUT_SIGN * control_core_state.speed_out;
+#else
+    control_core_state.speed_cmd_component = 0.0f;
+#endif
     control_core_state.motor_cmd_sum = control_core_state.balance_cmd_component +
                                        control_core_state.speed_cmd_component;
 
@@ -859,8 +1062,85 @@ void control_core_2ms_task(const IMU_Data_t *imu, int16 left_speed_raw, int16 ri
 
 void control_core_set_target_turn(float turn)
 {
+    if(!isfinite(turn))
+    {
+        return;
+    }
+
     control_core_target_turn_command = turn;
-    control_core_state.target_turn = turn;
+    control_core_state.target_turn = control_core_calc_target_turn();
+}
+
+void control_core_set_target_speed(float speed)
+{
+    if(!isfinite(speed))
+    {
+        return;
+    }
+
+    control_balance_mode.target_speed = speed;
+    control_core_state.target_speed = control_core_select_target_speed();
+}
+
+void control_core_set_balance_mode(const Control_Balance_Mode_t *mode)
+{
+    uint8 i;
+
+    if(0 == mode)
+    {
+        control_core_reset_balance_mode_defaults();
+        return;
+    }
+
+    control_balance_mode.bridge = mode->bridge;
+    if(control_balance_mode.bridge > 4u)
+    {
+        control_balance_mode.bridge = 4u;
+    }
+    control_balance_mode.ramp = mode->ramp ? 1u : 0u;
+    control_balance_mode.hengduanroad = mode->hengduanroad ? 1u : 0u;
+    control_balance_mode.n1 = mode->n1 ? 1u : 0u;
+    control_balance_mode.jump_flag = mode->jump_flag ? 1u : 0u;
+    control_balance_mode.target_speed =
+        control_core_finite_or_default(mode->target_speed,
+                                       control_balance_mode.target_speed);
+    control_balance_mode.target_turn =
+        control_core_finite_or_default(mode->target_turn,
+                                       control_balance_mode.target_turn);
+    control_balance_mode.curvature =
+        control_core_finite_or_default(mode->curvature,
+                                       control_balance_mode.curvature);
+    control_balance_mode.road_yaw_target =
+        control_core_finite_or_default(mode->road_yaw_target,
+                                       control_balance_mode.road_yaw_target);
+    control_balance_mode.bridge_yaw_target =
+        control_core_finite_or_default(mode->bridge_yaw_target,
+                                       control_balance_mode.bridge_yaw_target);
+    control_balance_mode.bridge_base_y =
+        control_core_positive_or_default(mode->bridge_base_y, LEG_BRIDGE_BASE_Y);
+    control_balance_mode.ramp_y =
+        control_core_positive_or_default(mode->ramp_y, LEG_RAMP_Y);
+
+    for(i = 0u; i < 4u; i++)
+    {
+        control_balance_mode.bridge_speed[i] =
+            control_core_finite_or_default(mode->bridge_speed[i],
+                                           control_balance_mode.bridge_speed[i]);
+    }
+
+    if(mode->jump_raise_end_ticks > LEG_JUMP_RAISE_START_TICKS)
+    {
+        control_balance_mode.jump_raise_end_ticks = mode->jump_raise_end_ticks;
+    }
+    else
+    {
+        control_balance_mode.jump_raise_end_ticks = LEG_JUMP_RAISE_END_TICKS;
+    }
+}
+
+const Control_Balance_Mode_t *control_core_get_balance_mode(void)
+{
+    return &control_balance_mode;
 }
 
 const Control_Core_State_t *control_core_get_state(void)

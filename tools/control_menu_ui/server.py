@@ -48,6 +48,7 @@ PID_GROUPS = [
     ("angle", "CONTROL_MENU_PID_ANGLE"),
     ("gyro", "CONTROL_MENU_PID_GYRO"),
     ("turn", "CONTROL_MENU_PID_TURN"),
+    ("bridge_yaw", "CONTROL_MENU_PID_BRIDGE_YAW"),
 ]
 
 PID_FIELDS = [
@@ -140,6 +141,17 @@ DEFAULT_PID = {
         "integral_limit": 8000.0,
         "integral_reset_error_abs": 0.0,
     },
+    "bridge_yaw": {
+        "kp": 300.0,
+        "ki": 0.0,
+        "kd": 10.0,
+        "scale_kp": 0.1,
+        "scale_ki": 0.1,
+        "scale_kd": -0.1,
+        "output_limit": 6000.0,
+        "integral_limit": 14.0,
+        "integral_reset_error_abs": 0.0,
+    },
 }
 
 
@@ -165,7 +177,7 @@ def sanitize_state(payload: dict[str, Any]) -> dict[str, Any]:
         features_in = {}
 
     features = {
-        key: _as_bool(features_in.get(key), key not in {"turn_loop_enable", "pid_fuzzy_kd_enable"})
+        key: _as_bool(features_in.get(key), key not in {"pid_fuzzy_kd_enable"})
         for key, _enum_name in FEATURES
     }
 

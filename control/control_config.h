@@ -26,7 +26,7 @@
 #endif
 
 #ifndef CONTROL_ENABLE_BALANCE_PID
-#define CONTROL_ENABLE_BALANCE_PID      (1)
+#define CONTROL_ENABLE_BALANCE_PID      (0)
 #endif
 
 #ifndef CONTROL_ENABLE_BALANCE_DEBUG_PD
@@ -43,10 +43,12 @@
 #define CONTROL_SPEED_REQ_PERIOD_TICKS  (5u)    // 10ms at 2ms task period
 #define CONTROL_DEBUG_PRINT_DIV         (25u)   // 50ms at 2ms task period
 #define CONTROL_RECENT_STATS_WINDOW_TICKS (500u) // 1000ms at 2ms task period
+#define CONTROL_CORE_ANGLE_LOOP_PERIOD_TICKS (2u) // 4ms at 2ms task period
 #define CONTROL_CORE_SPEED_LOOP_PERIOD_TICKS (4u) // 8ms at 2ms task period
 // Measure target pitch after the same power-on calibration posture; do not reuse it across different calibration poses.
 // Current measured mechanical balance zero for this chassis. Do not auto-overwrite.
 #define CONTROL_TARGET_PITCH            (-5.99f)
+#define CONTROL_BRIDGE_TARGET_PITCH     (0.0f)
 #define CONTROL_FAULT_PITCH_ABS         (30.0f)
 #define CONTROL_MEASURE_FAULT_PITCH_ABS (70.0f)
 #define CONTROL_PITCH_FAULT_DEG         (CONTROL_FAULT_PITCH_ABS)
@@ -62,6 +64,16 @@
 #define SPEED_OUTPUT_LIMIT              (150.0f)
 #define SPEED_INTEGRAL_LIMIT            (80.0f)
 #define SPEED_INTEGRAL_RESET_PITCH_ERROR_ABS (8.0f)
+#define CONTROL_TARGET_SPEED_DEFAULT    (0.0f)
+#define CONTROL_BRIDGE_SPEED_STAGE1     (600.0f)
+#define CONTROL_BRIDGE_SPEED_STAGE2     (200.0f)
+#define CONTROL_BRIDGE_SPEED_STAGE3     (500.0f)
+#define CONTROL_BRIDGE_SPEED_STAGE4     (500.0f)
+#define CONTROL_SPEED_OUTPUT_LIMIT_NORMAL (80.0f)
+#define CONTROL_SPEED_OUTPUT_LIMIT_BRIDGE (30.0f)
+#define CONTROL_SPEED_OUTPUT_LIMIT_RAMP (20.0f)
+#define CONTROL_SPEED_INTEGRAL_LIMIT_BRIDGE2 (50.0f)
+#define CONTROL_SPEED_OUTPUT_TO_MOTOR   (0)
 #define SPEED_AVG_FILTER_KEEP           (0.8f)
 #define SPEED_AVG_FILTER_INPUT          (0.2f)
 
