@@ -2,18 +2,14 @@
 
 #include "zf_driver_pwm.h"
 
-#define SERVO_PWM_CH_0          (TCPWM_CH_NUM)  // TODO: set BDS300 PWM channel 0
-#define SERVO_PWM_CH_1          (TCPWM_CH_NUM)  // TODO: set BDS300 PWM channel 1
-#define SERVO_PWM_CH_2          (TCPWM_CH_NUM)  // TODO: set BDS300 PWM channel 2
-#define SERVO_PWM_CH_3          (TCPWM_CH_NUM)  // TODO: set BDS300 PWM channel 3
 #define SERVO_PWM_CH_UNUSED     (TCPWM_CH_NUM)
 
 static const pwm_channel_enum servo_pwm_channels[SERVO_COUNT] =
 {
-    SERVO_PWM_CH_0,
-    SERVO_PWM_CH_1,
-    SERVO_PWM_CH_2,
-    SERVO_PWM_CH_3,
+    LEG_SERVO_PWM1_CHANNEL,
+    LEG_SERVO_PWM2_CHANNEL,
+    LEG_SERVO_PWM3_CHANNEL,
+    LEG_SERVO_PWM4_CHANNEL,
 };
 
 static uint16_t servo_limit_pulse(uint16_t pulse_us)

@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 
-#define SERVO_PWM_FREQ_HZ       (50u)
+#include "control_config.h"
+
+#define SERVO_PWM_FREQ_HZ       (LEG_SERVO_FREQ_HZ)
 #define SERVO_MIN_US            (500u)
 #define SERVO_MID_US            (1500u)
 #define SERVO_MAX_US            (2500u)

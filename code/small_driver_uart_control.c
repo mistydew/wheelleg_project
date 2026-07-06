@@ -27,6 +27,7 @@ static void SmallDriver_InitValue(small_driver_value_struct *driver)
     memset(driver->receive_data_buffer, 0, SMALL_DRIVER_FRAME_LENGTH);
     driver->receive_data_count = 0;
     driver->sum_check_data = 0;
+    driver->speed_data_updated = 0;
     driver->receive_left_speed_data = 0;
     driver->receive_right_speed_data = 0;
 }
@@ -94,6 +95,7 @@ void small_driver_control_callback(small_driver_value_struct *driver)
                     driver->receive_right_speed_data =
                         (int16)(((uint16)driver->receive_data_buffer[4] << 8) |
                                 (uint16)driver->receive_data_buffer[5]);
+                    driver->speed_data_updated = 1u;
                 }
             }
 

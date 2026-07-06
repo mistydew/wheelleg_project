@@ -125,6 +125,14 @@ void motor_stop(void)
     small_driver_set_duty(&small_driver_value, 0, 0);
 }
 
+uint8_t motor_consume_speed_update_flag(void)
+{
+    uint8_t updated = (uint8_t)small_driver_value.speed_data_updated;
+
+    small_driver_value.speed_data_updated = 0u;
+    return updated;
+}
+
 int16_t motor_get_left_speed(void)
 {
 #if MOTOR_SWAP_LR

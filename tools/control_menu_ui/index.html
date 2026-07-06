@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control Menu UI</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Control Menu 调参面板</h1>
+      <p>面向 <code>control_menu.h/.c</code> 的本地运行时配置界面</p>
+    </div>
+    <div class="top-actions">
+      <button class="secondary" id="resetButton" type="button">恢复默认</button>
+      <button class="secondary" id="exportButton" type="button">刷新导出</button>
+      <button class="primary" id="writeFilesButton" type="button">生成配置文件</button>
+      <button class="primary" id="copyButton" type="button">复制 C 代码</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="status-panel">
+      <section>
+        <h2>当前状态</h2>
+        <dl class="summary-list" id="summaryList"></dl>
+      </section>
+      <section>
+        <h2>快速操作</h2>
+        <div class="quick-actions">
+          <button type="button" id="enablePidButton">打开 PID 增强</button>
+          <button type="button" id="disableMotionButton">关闭运动输出</button>
+          <button type="button" id="resetPidButton">PID 恢复默认</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="panel">
+      <div class="section-title">
+        <h2>功能开关</h2>
+        <span>0=关闭，1=开启</span>
+      </div>
+      <div class="feature-grid" id="featureGrid"></div>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <h2>姿态解算</h2>
+        <span>互补滤波 / EKF / Mahony</span>
+      </div>
+      <div class="mode-group" id="attitudeModes"></div>
+    </section>
+
+    <section class="panel wide">
+      <div class="section-title">
+        <h2>舵机限幅</h2>
+        <span>BDS300 输出角度最小/最大值，单位：度</span>
+      </div>
+      <div class="servo-grid" id="servoGrid"></div>
+    </section>
+
+    <section class="panel wide">
+      <div class="section-title">
+        <h2>新功能调参</h2>
+        <span>电机平滑、低通旁路、互补滤波、滑动平均、一维卡尔曼</span>
+      </div>
+      <div class="tuning-grid" id="tuningGrid"></div>
+    </section>
+
+    <section class="panel wide">
+      <div class="section-title">
+        <h2>PID 参数</h2>
+        <span>Balance / Speed / Angle / Gyro / Turn</span>
+      </div>
+      <div class="pid-grid" id="pidGrid"></div>
+    </section>
+
+    <section class="panel wide">
+      <div class="section-title">
+        <h2>导出配置</h2>
+        <span>“生成配置文件”会写入 control/control_menu_user_config.c/.h</span>
+      </div>
+      <textarea id="exportCode" spellcheck="false" aria-label="导出的 C 代码"></textarea>
+    </section>
+  </main>
+
+  <dialog class="help-dialog" id="helpDialog">
+    <form method="dialog">
+      <div class="dialog-title">
+        <h3 id="helpTitle"></h3>
+        <button class="icon-button" type="submit" aria-label="关闭说明">×</button>
+      </div>
+      <p id="helpBody"></p>
+      <div class="help-extra" id="helpExtra"></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

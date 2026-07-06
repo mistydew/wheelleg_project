@@ -18,6 +18,7 @@ typedef struct
     uint8 receive_data_buffer[SMALL_DRIVER_FRAME_LENGTH];
     uint8 receive_data_count;
     uint8 sum_check_data;
+    volatile uint8 speed_data_updated;
     int16 receive_left_speed_data;
     int16 receive_right_speed_data;
 } small_driver_value_struct;

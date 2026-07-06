@@ -1129,12 +1129,6 @@
     <group>
         <name>control</name>
         <file>
-            <name>$PROJ_DIR$\..\..\control\control_tick.c</name>
-        </file>
-        <file>
-            <name>$PROJ_DIR$\..\..\control\control_tick.h</name>
-        </file>
-        <file>
             <name>$PROJ_DIR$\..\..\control\control_config.h</name>
         </file>
         <file>
@@ -1144,10 +1138,28 @@
             <name>$PROJ_DIR$\..\..\control\control_core.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\..\..\control\control_filter.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_filter.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\..\..\control\control_debug.c</name>
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\control\control_debug.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_menu.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_menu.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_menu_user_config.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_menu_user_config.h</name>
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\control\control_motor_sign_test.c</name>
@@ -1156,13 +1168,22 @@
             <name>$PROJ_DIR$\..\..\control\control_motor_sign_test.h</name>
         </file>
         <file>
-            <name>$PROJ_DIR$\..\..\control\control_types.h</name>
-        </file>
-        <file>
             <name>$PROJ_DIR$\..\..\control\control_pid.c</name>
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\control\control_pid.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_tick.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_tick.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\control_types.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\ekf_platform.h</name>
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\control\imu_adapter.c</name>
@@ -1171,10 +1192,40 @@
             <name>$PROJ_DIR$\..\..\control\imu_adapter.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\..\..\control\kalman_filter.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\kalman_filter.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\kalman_speed.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\kalman_speed.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\leg_control.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\leg_control.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\mahony_ahrs.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\mahony_ahrs.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\..\..\control\motor_adapter.c</name>
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\control\motor_adapter.h</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\quaternion_ekf.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\control\quaternion_ekf.h</name>
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\control\servo_adapter.c</name>
